@@ -1,0 +1,63 @@
+import numpy as np 
+from scipy.io import wavfile
+import matplotlib.pyplot as plt
+# --- 1. Definir parámetros de muestreo ---
+fs = 500.0  # Frecuencia de muestreo (alta para evitar aliasing)
+t = np.arange(0, 2.0, 1/fs)  # 2 segundos de señal
+N = len(t)
+
+# --- 2. Crear las señales ---
+# Señal original
+x = np.sin(2 * np.pi * 10 * t) + 4 * np.sin(2 * np.pi * 20 * t) + 2 * np.sin(2 * np.pi * 30 * t)
+
+# Salidas de los sistemas
+y_lineal = 3 * x
+y_nolineal = x ** 2
+
+# --- 3. Calcular la TDF (Espectros de Magnitud) ---
+# Calculamos el vector de frecuencias (el eje X)
+frecuencias = np.fft.fftfreq(N, 1/fs)
+mitad = N // 2  # Nos quedamos con la mitad positiva
+frec_pos = frecuencias[:mitad]
+
+# Función auxiliar para calcular magnitud normalizada
+def calcular_magnitud(senal):
+    tdf = np.fft.fft(senal)
+    # Normalizar (multiplicamos por 2 para compensar la pérdida de la mitad negativa)
+    magnitud = 2.0 * np.abs(tdf[:mitad]) / N 
+    # El componente de 0 Hz (DC) no se multiplica por 2
+    magnitud[0] = magnitud[0] / 2.0
+    return magnitud
+
+mag_x = calcular_magnitud(x)
+mag_lineal = calcular_magnitud(y_lineal)
+mag_nolineal = calcular_magnitud(y_nolineal)
+
+# --- 4. Graficar los Espectros ---
+fig, axs = plt.subplots(3, 1, figsize=(10, 10))
+fig.suptitle('Análisis en Frecuencia: Lineal vs No Lineal', fontsize=16, fontweight='bold')
+
+# Gráfico 1: Espectro Original
+axs[0].stem(frec_pos, mag_x, basefmt=" ", linefmt='k-', markerfmt='ko')
+axs[0].set_title('1. Espectro de la Señal Original')
+axs[0].set_ylabel('Magnitud')
+axs[0].set_xlim(-1, 70) # Limitamos a 70 Hz para ver los detalles
+axs[0].grid(True, linestyle='--', alpha=0.6)
+
+# Gráfico 2: Espectro Sistema Lineal
+axs[1].stem(frec_pos, mag_lineal, basefmt=" ", linefmt='b-', markerfmt='bo')
+axs[1].set_title('2. Espectro del Sistema Lineal (Mismas frecuencias, mayor amplitud)')
+axs[1].set_ylabel('Magnitud')
+axs[1].set_xlim(-1, 70)
+axs[1].grid(True, linestyle='--', alpha=0.6)
+
+# Gráfico 3: Espectro Sistema No Lineal
+axs[2].stem(frec_pos, mag_nolineal, basefmt=" ", linefmt='r-', markerfmt='ro')
+axs[2].set_title('3. Espectro del Sistema No Lineal (Aparecen armónicos e intermodulación)')
+axs[2].set_xlabel('Frecuencia (Hz)')
+axs[2].set_ylabel('Magnitud')
+axs[2].set_xlim(-1, 70)
+axs[2].grid(True, linestyle='--', alpha=0.6)
+
+plt.tight_layout()
+plt.show()

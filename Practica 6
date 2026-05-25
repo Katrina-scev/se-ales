@@ -1,0 +1,41 @@
+import numpy as np 
+import matplotlib.pyplot as plt
+from scipy import signal
+#para la sistema 2
+# Frecuencia de muestreo en Hz
+fs = 10000
+
+# Coeficientes de la función de transferencia H(z)
+# Numerador (b): representa solo a x[n] -> [1]
+b = [1] 
+
+# Denominador (a): representa a y[n] - 0.5*y[n-1] + 0.25*y[n-2] -> [1, -0.5, 0.25]
+a = [1, -0.5, 0.25]
+
+# Calcular la respuesta en frecuencia usando scipy
+# w = frecuencias en Hz
+# h = respuesta compleja del sistema
+w, h = signal.freqz(b, a, fs=fs)
+
+# --- CREACIÓN DE LOS GRÁFICOS ---
+plt.figure(figsize=(10, 6))
+
+# 1. Gráfico de Magnitud
+plt.subplot(2, 1, 1)
+plt.plot(w, np.abs(h), 'b')
+plt.title('Respuesta en Frecuencia del Sistema (Estable)')
+plt.ylabel('Magnitud (Absoluta)')
+plt.grid(True)
+
+# 2. Gráfico de Fase
+plt.subplot(2, 1, 2)
+# np.unwrap evita los saltos bruscos de fase de pi a -pi
+angles = np.unwrap(np.angle(h))
+plt.plot(w, angles, 'g')
+plt.ylabel('Fase (Radianes)')
+plt.xlabel('Frecuencia (Hz)')
+plt.grid(True)
+
+# Mostrar los gráficos
+plt.tight_layout()
+plt.show()

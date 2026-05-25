@@ -1,0 +1,197 @@
+import numpy as np 
+from scipy.io import wavfile
+import matplotlib.pyplot as plt
+
+# 3
+# 1. Definición de archivos y parámetros
+archivos = ['ecg.txt', 'eeg.txt', 'emg.txt', 'presion.txt', 'respiracion.txt']
+fs = 1000.0  # Frecuencia de muestreo (REEMPLAZAR POR EL VALOR REAL)
+
+# Diccionario para guardar los resultados de cada archivo
+resultados_tdf = {}
+
+# 2. Carga de datos y cálculo de TDF
+for archivo in archivos:
+    try:
+        # Cargar la señal desde el archivo de texto
+        senal = np.loadtxt(archivo)
+        N = len(senal)
+        
+        # Vector de tiempo (opcional, por si lo necesitas)
+        t = np.arange(N) / fs
+        
+        # Calcular TDF (usando el algoritmo FFT para mayor eficiencia)
+        tdf = np.fft.fft(senal)
+        
+        # Calcular el vector de frecuencias correspondiente
+        frecuencias = np.fft.fftfreq(N, 1/fs)
+        
+        # Por el teorema de Nyquist, nos quedamos solo con la mitad positiva del espectro
+        mitad = N // 2
+        frec_pos = frecuencias[:mitad]
+        
+        # Calcular el espectro de magnitud normalizado
+        magnitud = np.abs(tdf[:mitad]) / N  
+        
+        # Almacenar en el diccionario
+        resultados_tdf[archivo] = {
+            'tiempo': t,
+            'senal': senal,
+            'frecuencias': frec_pos,
+            'magnitud': magnitud
+        }
+        
+        print(f"✅ TDF calculada para: {archivo}")
+        
+    except FileNotFoundError:
+        print(f"❌ Error: No se encontró el archivo '{archivo}'.")
+
+# 1. Calcular el ancho de banda para cada señal y preparar los datos
+datos_completos = []
+
+for archivo, datos in resultados_tdf.items():
+    frec_pos = datos['frecuencias']
+    magnitud = datos['magnitud']
+    
+    # Estimar el ancho de banda (acumulando el 95% de la energía)
+    energia = magnitud ** 2
+    energia_acumulada = np.cumsum(energia)
+    energia_total = energia_acumulada[-1]
+    
+    # Buscar el índice donde la energía alcanza el 95% del total
+    indice_bw = np.searchsorted(energia_acumulada, 0.95 * energia_total)
+    ancho_banda = frec_pos[indice_bw]
+    
+    # Guardar todo en una nueva lista para poder ordenarla fácilmente
+    datos_completos.append({
+        'nombre': archivo.replace('.txt', '').upper(),
+        't': datos['tiempo'],
+        'senal': datos['senal'],
+        'frecuencias': frec_pos,
+        'magnitud': magnitud,
+        'ancho_banda': ancho_banda
+    })
+
+# 2. Ordenar las señales de menor a mayor ancho de banda
+datos_ordenados = sorted(datos_completos, key=lambda x: x['ancho_banda'])
+
+# 3. Generar las gráficas
+if datos_ordenados:
+    # --- VENTANA 1: Registros Originales en el Tiempo ---
+    fig1, axs1 = plt.subplots(len(datos_ordenados), 1, figsize=(10, 10))
+    fig1.canvas.manager.set_window_title('Registros Temporales')
+    fig1.suptitle('Señales en el Tiempo (Ordenadas por Ancho de Banda)', fontsize=14, fontweight='bold')
+
+    for i, res in enumerate(datos_ordenados):
+        axs1[i].plot(res['t'], res['senal'], color='steelblue')
+        axs1[i].set_title(f"{res['nombre']} (Ancho de Banda est.: {res['ancho_banda']:.2f} Hz)")
+        axs1[i].set_ylabel('Amplitud')
+        axs1[i].grid(True, linestyle='--', alpha=0.6)
+    
+    axs1[-1].set_xlabel('Tiempo (segundos)')
+    fig1.tight_layout()
+
+    # --- VENTANA 2: Espectros de Magnitud de la TDF ---
+    fig2, axs2 = plt.subplots(len(datos_ordenados), 1, figsize=(10, 10))
+    fig2.canvas.manager.set_window_title('Espectros de Magnitud (TDF)')
+    fig2.suptitle('Espectros de Magnitud (Ordenados por Ancho de Banda)', fontsize=14, fontweight='bold')
+
+    for i, res in enumerate(datos_ordenados):
+        axs2[i].plot(res['frecuencias'], res['magnitud'], color='crimson')
+        axs2[i].set_title(f"Espectro de {res['nombre']}")
+        axs2[i].set_ylabel('Magnitud')
+        axs2[i].grid(True, linestyle='--', alpha=0.6)
+        
+        # Limitamos el eje X para visualizar mejor dónde se concentra la señal
+        # Mostramos hasta el triple del ancho de banda estimado (o un mínimo de 5 Hz)
+        axs2[i].set_xlim(0, max(res['ancho_banda'] * 3, 5)) 
+
+    axs2[-1].set_xlabel('Frecuencia (Hz)')
+    fig2.tight_layout()
+
+    # Mostrar ambas ventanas en pantalla
+    plt.show()
+    # VER TODOO!
+
+#4
+
+# --- 1. Definición de parámetros y carga de datos ---
+fs = 360.0  # Frecuencia de muestreo en Hz
+f_ruido_min = 40.0 # Límite inferior de la banda de ruido
+f_ruido_max = 180.0 # Límite superior de la banda de ruido
+archivo = 'necg.txt'
+
+try:
+    # Cargar la señal
+    senal_ruidosa = np.loadtxt(archivo)
+    N = len(senal_ruidosa)
+    t = np.arange(N) / fs
+
+    # --- 2. Transformada Discreta de Fourier (Paso al dominio de frecuencia) ---
+    tdf = np.fft.fft(senal_ruidosa)
+    frecuencias = np.fft.fftfreq(N, 1/fs)
+
+    # --- 3. Filtrado de la señal ---
+    # Hacemos una copia para conservar la TDF original
+    tdf_filtrada = tdf.copy()
+
+    # Buscamos los índices de las frecuencias que caen en la banda de ruido.
+    # Usamos np.abs() para atrapar tanto las frecuencias positivas [40, 180] 
+    # como sus imágenes negativas [-180, -40] (crucial para que la señal inversa sea real).
+    indices_ruido = np.where((np.abs(frecuencias) >= f_ruido_min) & (np.abs(frecuencias) <= f_ruido_max))
+
+    # Anulamos (hacemos cero) la TDF en esos índices
+    tdf_filtrada[indices_ruido] = 0
+
+    # --- 4. Transformada Inversa (Vuelta al dominio del tiempo) ---
+    # Aplicamos IFFT y nos quedamos con la parte real (para descartar pequeñísimos residuos imaginarios por error de redondeo)
+    senal_limpia = np.fft.ifft(tdf_filtrada).real
+
+    # --- 5. Visualización ---
+    fig, axs = plt.subplots(2, 2, figsize=(14, 8))
+    fig.canvas.manager.set_window_title('Filtrado de ECG con TDF')
+    fig.suptitle('Proceso de Filtrado de Ruido (40 - 180 Hz) en Señal ECG', fontsize=16, fontweight='bold')
+
+    #GRAFICO
+
+    # Dominio del Tiempo: Señal Original
+    axs[0, 0].plot(t, senal_ruidosa, color='gray', alpha=0.8)
+    axs[0, 0].set_title('Señal Original (Con Ruido)')
+    axs[0, 0].set_ylabel('Amplitud')
+    axs[0, 0].set_xlabel('Tiempo (s)')
+    axs[0, 0].grid(True, linestyle='--', alpha=0.6)
+
+    # Dominio del Tiempo: Señal Filtrada
+    axs[0, 1].plot(t, senal_limpia, color='blue')
+    axs[0, 1].set_title('Señal Filtrada (Limpia)')
+    axs[0, 1].set_ylabel('Amplitud')
+    axs[0, 1].set_xlabel('Tiempo (s)')
+    axs[0, 1].grid(True, linestyle='--', alpha=0.6)
+
+    # Dominio de Frecuencia: Espectro Original (Solo mitad positiva para visualizar)
+    mitad = N // 2
+    frec_pos = frecuencias[:mitad]
+    mag_original = np.abs(tdf[:mitad]) / N
+    axs[1, 0].plot(frec_pos, mag_original, color='crimson')
+    axs[1, 0].axvspan(f_ruido_min, f_ruido_max, color='yellow', alpha=0.3, label='Banda de Ruido')
+    axs[1, 0].set_title('Espectro Original')
+    axs[1, 0].set_ylabel('Magnitud')
+    axs[1, 0].set_xlabel('Frecuencia (Hz)')
+    axs[1, 0].legend()
+    axs[1, 0].grid(True, linestyle='--', alpha=0.6)
+
+    # Dominio de Frecuencia: Espectro Filtrado
+    mag_filtrada = np.abs(tdf_filtrada[:mitad]) / N
+    axs[1, 1].plot(frec_pos, mag_filtrada, color='green')
+    axs[1, 1].axvspan(f_ruido_min, f_ruido_max, color='yellow', alpha=0.3, label='Banda Anulada')
+    axs[1, 1].set_title('Espectro Filtrado')
+    axs[1, 1].set_ylabel('Magnitud')
+    axs[1, 1].set_xlabel('Frecuencia (Hz)')
+    axs[1, 1].legend()
+    axs[1, 1].grid(True, linestyle='--', alpha=0.6)
+
+    plt.tight_layout()
+    plt.show()
+
+except FileNotFoundError:
+    print(f"❌ Error: No se encontró el archivo '{archivo}'. Asegúrate de que esté en el mismo directorio que el script.")

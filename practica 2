@@ -1,0 +1,64 @@
+import numpy as np 
+from scipy.io import wavfile
+import matplotlib.pyplot as plt
+
+Fs=1000 #1000,100,25,10,4,1,0.5 : para la 4 - 129
+F=5    # para la 4 - 4000 y la 3 - 5
+du=1
+
+t=np.linspace(0,1,int(Fs), endpoint=False) #chequear el porque cambia con la ultima condicion!!!
+# genero las dos señales
+# señales con distinta fase
+#phi1 = 0
+#phi2 = np.pi/3
+
+#x1 = 0.5 * np.sin(2*np.pi*F*t + phi1)
+#x2 = 0.5 * np.sin(2*np.pi*F*t + phi2)  # en este caso genero yo las dos señales por separado
+
+# suma
+#x = x1 + x2
+
+#muestras=400
+
+#plt.plot(t,x1,label='x1',color='red')   
+#plt.plot(t,x2,label='x2',color='blue')   
+#plt.plot(t,x,label='suma',color='green',linewidth=2) #lo ultimo me hace la linea del grafico mas marcada, por defecto es de 1,5
+
+#plt.legend() #muestras los label con sus nombres
+#plt.grid(True)
+#plt.show()
+ #para generar distintas señales :
+
+ # generar varias fases
+fases = np.linspace(0, 2*np.pi, 10)
+
+# lista de señales
+senales = []
+
+for phi in fases:
+    x = np.sin(2*np.pi*F*t + phi)
+    senales.append(x)
+
+X1=senales[1]
+X2=senales[2]
+
+X=X1+X2
+
+plt.plot(t,X1,label='x1',color='red')   
+plt.plot(t,X2,label='x2',color='blue')   
+plt.plot(t,X,label='suma',color='green',linewidth=2) #lo ultimo me hace la linea del grafico mas marcada, por defecto es de 1,5
+
+plt.legend() #muestras los label con sus nombres
+plt.grid(True)
+plt.show()
+
+#Ahora hacemos variar la frecuencia y comparamos la semejasa entre ellas:
+
+frecuencias = np.linspace(1, 10, 10)  # de 1 Hz a 10 Hz
+phi=0
+senales = []
+
+for F in frecuencias:
+    x = np.sin(2*np.pi*F*t + phi)
+    senales.append(x)
+
